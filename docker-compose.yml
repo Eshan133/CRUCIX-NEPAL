@@ -1,0 +1,9 @@
+services:
+  crucix-nepal:
+    build: .
+    ports:
+      - "3118:3118"
+    env_file: .env
+    restart: unless-stopped
+    volumes:
+      - ./runs:/app/runs

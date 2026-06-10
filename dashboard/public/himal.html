@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRUCIX NEPAL — HIMAL TERMINAL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+Devanagari:wght@600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --panel: #101018;
+    --panel2: #14141f;
+    --line: #23232f;
+    --line2: #2e2e3e;
+    --crimson: #dc2440;
+    --crimson-dim: #8a1628;
+    --blue: #3d6fd1;
+    --blue-deep: #00388f;
+    --ink: #d8d8e2;
+    --ink-dim: #8a8a9a;
+    --ink-faint: #55555f;
+    --ok: #3dd17a;
+    --warn: #e8b339;
+    --bad: #dc2440;
+    --font-d: 'Rajdhani', sans-serif;
+    --font-m: 'JetBrains Mono', monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-m);
+    font-size: 12px;
+    overflow: hidden;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 999;
+    background: repeating-linear-gradient(0deg, transparent 0 2px, rgba(0,0,0,.12) 2px 4px);
+    opacity: .35;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+
+  /* ── Header ─────────────────────────────── */
+  header {
+    height: 52px; display: flex; align-items: center; gap: 16px;
+    padding: 0 16px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #12121c, #0c0c12);
+  }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo svg { display: block; }
+  .title { font-family: var(--font-d); font-weight: 700; font-size: 20px; letter-spacing: 3px; color: #fff; }
+  .title .np { color: var(--crimson); }
+  .subtitle { font-family: 'Noto Sans Devanagari', sans-serif; font-size: 11px; color: var(--ink-dim); letter-spacing: 1px; }
+  .hdr-spacer { flex: 1; }
+  .hdr-stat { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+  .hdr-stat .k { font-size: 9px; color: var(--ink-faint); letter-spacing: 1.5px; }
+  .hdr-stat .v { font-size: 13px; color: var(--ink); font-weight: 500; }
+  .risk-badge {
+    display: flex; align-items: center; gap: 8px; padding: 5px 12px;
+    border: 1px solid var(--line2); border-radius: 3px; background: var(--panel);
+  }
+  .risk-badge .score { font-family: var(--font-d); font-size: 22px; font-weight: 700; }
+  .risk-badge .lvl { font-size: 10px; letter-spacing: 2px; }
+  .lvl-GUARDED { color: var(--ok); } .lvl-ELEVATED { color: var(--warn); }
+  .lvl-HIGH { color: #f07f3c; } .lvl-SEVERE { color: var(--bad); }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-faint); }
+  .live-dot.on { background: var(--ok); box-shadow: 0 0 6px var(--ok); animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { opacity: .5; } }
+
+  /* ── Layout ─────────────────────────────── */
+  .grid {
+    display: grid; height: calc(100% - 52px - 28px);
+    grid-template-columns: 300px 1fr 320px;
+    gap: 8px; padding: 8px;
+  }
+  .col { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
+  .col::-webkit-scrollbar { width: 4px; } .col::-webkit-scrollbar-thumb { background: var(--line2); }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 3px;
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .panel-h {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+    border-bottom: 1px solid var(--line); font-family: var(--font-d);
+    font-size: 12px; font-weight: 600; letter-spacing: 2px; color: var(--ink-dim);
+  }
+  .panel-h::before { content: ''; width: 3px; height: 12px; background: var(--crimson); }
+  .panel-h .cnt { margin-left: auto; font-family: var(--font-m); font-size: 10px; color: var(--ink-faint); }
+  .panel-b { padding: 8px 10px; overflow-y: auto; }
+  .panel-b::-webkit-scrollbar { width: 4px; } .panel-b::-webkit-scrollbar-thumb { background: var(--line2); }
+
+  /* ── Map ────────────────────────────────── */
+  .map-wrap { flex: 1; position: relative; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+  #map { width: 100%; height: 100%; }
+  .map-overlay {
+    position: absolute; top: 8px; left: 8px; display: flex; flex-wrap: wrap; gap: 4px; z-index: 5;
+  }
+  .layer-btn {
+    font-family: var(--font-m); font-size: 9px; letter-spacing: 1px; cursor: pointer;
+    padding: 3px 8px; background: rgba(16,16,24,.85); border: 1px solid var(--line2);
+    color: var(--ink-faint); border-radius: 2px; user-select: none;
+  }
+  .layer-btn.on { color: var(--ink); border-color: var(--crimson-dim); }
+  .layer-btn .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; }
+  .map-legend { position: absolute; bottom: 8px; left: 8px; font-size: 9px; color: var(--ink-faint); background: rgba(16,16,24,.8); padding: 4px 8px; border: 1px solid var(--line); border-radius: 2px; }
+  #tooltip {
+    position: fixed; pointer-events: none; z-index: 100; display: none;
+    background: #16161f; border: 1px solid var(--crimson-dim); padding: 6px 9px;
+    font-size: 10px; max-width: 260px; border-radius: 2px; box-shadow: 0 4px 16px rgba(0,0,0,.6);
+  }
+  #tooltip .tt-t { color: var(--crimson); font-weight: 700; margin-bottom: 2px; }
+
+  .province { fill: #11131d; stroke: var(--blue-deep); stroke-width: .7; }
+  .province:hover { fill: #161a28; }
+  .district { fill: none; stroke: #1b2030; stroke-width: .4; }
+
+  /* ── Ticker ─────────────────────────────── */
+  .ticker-bar {
+    height: 28px; border-top: 1px solid var(--line); background: #0c0c12;
+    display: flex; align-items: center; overflow: hidden; white-space: nowrap;
+  }
+  .ticker-label {
+    flex-shrink: 0; padding: 0 12px; height: 100%; display: flex; align-items: center;
+    background: var(--crimson-dim); color: #fff; font-family: var(--font-d);
+    font-weight: 700; font-size: 11px; letter-spacing: 2px;
+  }
+  .ticker-track { display: inline-block; padding-left: 100%; animation: tick 90s linear infinite; }
+  @keyframes tick { to { transform: translateX(-100%); } }
+  .tick-item { margin-right: 48px; font-size: 11px; color: var(--ink-dim); }
+  .tick-item b { color: var(--ink); font-weight: 500; }
+  .tick-item.urgent b { color: var(--crimson); }
+  .tick-src { color: var(--ink-faint); font-size: 9px; }
+
+  /* ── Lists & rows ───────────────────────── */
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid #16161f; font-size: 11px; }
+  .row:last-child { border-bottom: none; }
+  .row .k { color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .v { color: var(--ink); flex-shrink: 0; font-weight: 500; }
+  .up { color: var(--ok); } .down { color: var(--bad); } .flat { color: var(--ink-dim); }
+
+  .sig { padding: 5px 0; border-bottom: 1px solid #16161f; font-size: 11px; line-height: 1.45; }
+  .sig:last-child { border-bottom: none; }
+  .sig .src { font-size: 9px; letter-spacing: 1px; color: var(--blue); }
+  .sig.cross .src { color: var(--crimson); }
+  .sig .txt { color: var(--ink-dim); }
+
+  .idea { padding: 7px 0; border-bottom: 1px solid #16161f; }
+  .idea:last-child { border-bottom: none; }
+  .idea .it { font-family: var(--font-d); font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: .5px; }
+  .idea .th { font-size: 10.5px; color: var(--ink-dim); line-height: 1.45; margin: 2px 0; }
+  .idea .wa { font-size: 9.5px; color: var(--blue); }
+  .idea .cf { font-size: 9px; color: var(--ink-faint); letter-spacing: 1px; }
+
+  .quake-row { display: grid; grid-template-columns: 44px 1fr 60px; gap: 6px; padding: 3px 0; border-bottom: 1px solid #16161f; font-size: 10.5px; align-items: center; }
+  .quake-row:last-child { border-bottom: none; }
+  .mag { font-family: var(--font-d); font-weight: 700; font-size: 13px; }
+  .mag.m2 { color: var(--ink-dim); } .mag.m3 { color: var(--ink); } .mag.m4 { color: var(--warn); } .mag.m5 { color: var(--bad); }
+  .qplace { color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qtime { color: var(--ink-faint); font-size: 9px; text-align: right; }
+
+  .gauge-row { padding: 4px 0; border-bottom: 1px solid #16161f; }
+  .gauge-row:last-child { border-bottom: none; }
+  .gauge-top { display: flex; justify-content: space-between; font-size: 11px; }
+  .gauge-bar { height: 3px; background: #1a1a26; margin-top: 3px; border-radius: 2px; overflow: hidden; }
+  .gauge-fill { height: 100%; border-radius: 2px; }
+  .lv-normal { background: var(--ok); } .lv-elevated { background: var(--warn); }
+  .lv-high { background: #f07f3c; } .lv-severe { background: var(--bad); }
+
+  .aqi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .aqi-cell { border: 1px solid var(--line); border-radius: 2px; padding: 5px 7px; }
+  .aqi-cell .c { font-size: 10px; color: var(--ink-dim); }
+  .aqi-cell .a { font-family: var(--font-d); font-size: 19px; font-weight: 700; }
+  .aqi-cell .cat { font-size: 8.5px; letter-spacing: .5px; }
+
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tab { flex: 1; text-align: center; padding: 5px 0; font-size: 9.5px; letter-spacing: 1px; color: var(--ink-faint); cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab.on { color: var(--ink); border-bottom-color: var(--crimson); }
+  .tab-pane { display: none; } .tab-pane.on { display: block; }
+
+  .integrity { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
+  .int-row { display: flex; justify-content: space-between; font-size: 9.5px; padding: 1.5px 0; }
+  .int-row .n { color: var(--ink-dim); }
+  .int-ok { color: var(--ok); } .int-err { color: var(--bad); }
+
+  .driver { display: flex; justify-content: space-between; font-size: 10.5px; padding: 2px 0; color: var(--ink-dim); }
+  .driver .p { color: var(--crimson); font-weight: 700; }
+
+  .risk-arc-wrap { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
+  .empty { color: var(--ink-faint); font-size: 10.5px; padding: 6px 0; font-style: italic; }
+
+  .unrest-row { padding: 4px 0; border-bottom: 1px solid #16161f; font-size: 10.5px; }
+  .unrest-row:last-child { border-bottom: none; }
+  .unrest-row .ut { color: var(--warn); font-size: 9px; letter-spacing: 1px; }
+  .unrest-row .ul { color: var(--ink-dim); }
+
+  .wx-row { display: grid; grid-template-columns: 1fr 48px 56px 52px; gap: 6px; font-size: 10.5px; padding: 2.5px 0; border-bottom: 1px solid #16161f; }
+  .wx-row:last-child { border-bottom: none; }
+  .wx-hdr { color: var(--ink-faint); font-size: 8.5px; letter-spacing: 1px; border-bottom: 1px solid var(--line); }
+  .wx-row .n { color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ── Responsive ─────────────────────────── */
+  @media (max-width: 1100px) {
+    body { overflow: auto; }
+    .grid { grid-template-columns: 1fr 1fr; height: auto; }
+    .col-c { grid-column: 1 / -1; order: -1; height: 60vh; }
+    .col { overflow: visible; }
+  }
+  @media (max-width: 700px) {
+    .grid { grid-template-columns: 1fr; }
+    .subtitle, .hdr-stat.optional { display: none; }
+    header { gap: 10px; }
+    .title { font-size: 16px; letter-spacing: 2px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <!-- Nepal double-pennant flag mark -->
+    <svg width="26" height="32" viewBox="0 0 26 32" aria-hidden="true">
+      <path d="M2 1 L20 9.5 L9 12 L24 21 L2 31 Z" fill="#0a0a0f" stroke="#DC2440" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M2 1 L20 9.5 L9 12 L24 21 L2 31 Z" fill="none" stroke="#00388F" stroke-width=".8" stroke-linejoin="round" transform="translate(1.5,0)"/>
+      <circle cx="8.5" cy="8" r="2" fill="#fff"/>
+      <path d="M5.5 22 a3.4 3.4 0 0 0 6.8 0 Z" fill="#fff"/>
+    </svg>
+    <div>
+      <div class="title">CRUCIX <span class="np">NEPAL</span></div>
+      <div class="subtitle">हिमाल टर्मिनल · HIMAL TERMINAL</div>
+    </div>
+  </div>
+  <div class="hdr-spacer"></div>
+  <div class="hdr-stat optional"><span class="k">NPT</span><span class="v" id="clock">--:--:--</span></div>
+  <div class="hdr-stat optional"><span class="k">SOURCES</span><span class="v" id="src-count">–/–</span></div>
+  <div class="hdr-stat optional"><span class="k">LAST SWEEP</span><span class="v" id="sweep-age">–</span></div>
+  <div class="risk-badge">
+    <span class="live-dot" id="live-dot"></span>
+    <span class="score" id="risk-score">–</span>
+    <span class="lvl" id="risk-level">OFFLINE</span>
+  </div>
+</header>
+
+<div class="grid">
+  <!-- LEFT -->
+  <div class="col col-l">
+    <div class="panel">
+      <div class="panel-h">RISK INDEX</div>
+      <div class="panel-b">
+        <div class="risk-arc-wrap">
+          <svg id="risk-arc" width="86" height="86" viewBox="0 0 86 86"></svg>
+          <div id="risk-drivers" style="flex:1"></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel" style="flex:1; min-height:180px;">
+      <div class="panel-h">SIGNALS <span class="cnt" id="sig-count"></span></div>
+      <div class="panel-b" id="signals" style="flex:1"></div>
+    </div>
+    <div class="panel" style="flex:1; min-height:160px;">
+      <div class="panel-h">WATCH IDEAS</div>
+      <div class="panel-b" id="ideas" style="flex:1"></div>
+    </div>
+  </div>
+
+  <!-- CENTER -->
+  <div class="col col-c">
+    <div class="map-wrap">
+      <div class="map-overlay" id="layer-toggles"></div>
+      <div class="map-legend">PROVINCES · MARKERS LIVE PER SWEEP</div>
+      <svg id="map"></svg>
+    </div>
+    <div class="panel">
+      <div class="panel-h">WEATHER <span class="cnt" id="wx-season"></span></div>
+      <div class="panel-b" id="weather" style="max-height:130px;"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="col col-r">
+    <div class="panel">
+      <div class="panel-h">SEISMIC WATCH <span class="cnt" id="seis-meta"></span></div>
+      <div class="panel-b" id="quakes" style="max-height:150px;"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-h">RIVER GAUGES <span class="cnt" id="river-meta"></span></div>
+      <div class="panel-b" id="rivers" style="max-height:150px;"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-h">AIR QUALITY</div>
+      <div class="panel-b"><div class="aqi-grid" id="aqi"></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-h">ECONOMY</div>
+      <div class="tabs">
+        <div class="tab on" data-tab="nepse">NEPSE</div>
+        <div class="tab" data-tab="forex">FOREX</div>
+        <div class="tab" data-tab="global">GLOBAL</div>
+        <div class="tab" data-tab="macro">MACRO</div>
+      </div>
+      <div class="panel-b" style="max-height:170px;">
+        <div class="tab-pane on" id="tab-nepse"></div>
+        <div class="tab-pane" id="tab-forex"></div>
+        <div class="tab-pane" id="tab-global"></div>
+        <div class="tab-pane" id="tab-macro"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-h">UNREST / 30D <span class="cnt" id="unrest-meta"></span></div>
+      <div class="panel-b" id="unrest" style="max-height:130px;"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-h">SOURCE INTEGRITY</div>
+      <div class="panel-b"><div class="integrity" id="integrity"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="ticker-bar">
+  <div class="ticker-label">WIRE</div>
+  <div style="flex:1; overflow:hidden;"><div class="ticker-track" id="ticker">Awaiting first sweep…</div></div>
+</div>
+
+<div id="tooltip"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ── NPT clock (UTC+5:45) ────────────────────────────────────────────────────
+function tickClock() {
+  const npt = new Date(Date.now() + (5 * 60 + 45) * 60000);
+  $('clock').textContent = npt.toISOString().slice(11, 19);
+}
+setInterval(tickClock, 1000); tickClock();
+
+function ago(iso) {
+  if (!iso) return '–';
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 90) return Math.round(s) + 's ago';
+  if (s < 5400) return Math.round(s / 60) + 'm ago';
+  return Math.round(s / 3600) + 'h ago';
+}
+
+// ── Map ─────────────────────────────────────────────────────────────────────
+const LAYERS = [
+  { key: 'quakes',  label: 'QUAKES',  color: '#dc2440', on: true },
+  { key: 'fires',   label: 'FIRES',   color: '#f07f3c', on: true },
+  { key: 'rivers',  label: 'RIVERS',  color: '#3d9fd1', on: true },
+  { key: 'aqi',     label: 'AQI',     color: '#b58cf0', on: true },
+  { key: 'flights', label: 'FLIGHTS', color: '#3dd17a', on: false },
+  { key: 'news',    label: 'NEWS',    color: '#e8b339', on: false },
+  { key: 'unrest',  label: 'UNREST',  color: '#ff5c8a', on: true },
+];
+const layerState = Object.fromEntries(LAYERS.map(l => [l.key, l.on]));
+let svg, gBase, gMarkers, projection, mapReady = false, lastMarkers = null;
+
+function initLayerToggles() {
+  $('layer-toggles').innerHTML = LAYERS.map(l =>
+    `<span class="layer-btn ${l.on ? 'on' : ''}" data-l="${l.key}"><span class="dot" style="background:${l.color}"></span>${l.label}</span>`
+  ).join('');
+  $('layer-toggles').addEventListener('click', e => {
+    const btn = e.target.closest('.layer-btn'); if (!btn) return;
+    const k = btn.dataset.l;
+    layerState[k] = !layerState[k];
+    btn.classList.toggle('on', layerState[k]);
+    if (lastMarkers) drawMarkers(lastMarkers);
+  });
+}
+
+async function initMap() {
+  svg = d3.select('#map');
+  const wrap = document.querySelector('.map-wrap');
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  svg.attr('viewBox', `0 0 ${W} ${H}`);
+  gBase = svg.append('g'); gMarkers = svg.append('g');
+
+  let provinces, districts;
+  try {
+    [provinces, districts] = await Promise.all([
+      fetch('./nepal-provinces.min.geojson').then(r => r.json()),
+      fetch('./nepal-districts.min.geojson').then(r => r.json()).catch(() => null),
+    ]);
+  } catch (e) { console.error('GeoJSON load failed', e); return; }
+
+  projection = d3.geoMercator().fitExtent([[14, 14], [W - 14, H - 14]], provinces);
+  const path = d3.geoPath(projection);
+
+  if (districts) gBase.selectAll('.district').data(districts.features).join('path')
+    .attr('class', 'district').attr('d', path);
+
+  gBase.selectAll('.province').data(provinces.features).join('path')
+    .attr('class', 'province').attr('d', path)
+    .on('mousemove', (ev, d) => showTip(ev, `<div class="tt-t">${esc(d.properties.ADM1_EN || d.properties.name || 'Province')}</div>`))
+    .on('mouseleave', hideTip);
+
+  // province labels
+  gBase.selectAll('.plabel').data(provinces.features).join('text')
+    .attr('class', 'plabel')
+    .attr('transform', d => `translate(${path.centroid(d)})`)
+    .attr('text-anchor', 'middle')
+    .attr('fill', '#3a3f55').attr('font-size', 9).attr('font-family', 'Rajdhani')
+    .attr('letter-spacing', '1px')
+    .text(d => (d.properties.ADM1_EN || '').toUpperCase());
+
+  mapReady = true;
+  if (lastMarkers) drawMarkers(lastMarkers);
+}
+
+function showTip(ev, html) {
+  const t = $('tooltip');
+  t.innerHTML = html; t.style.display = 'block';
+  t.style.left = Math.min(ev.clientX + 14, innerWidth - 280) + 'px';
+  t.style.top = (ev.clientY + 14) + 'px';
+}
+function hideTip() { $('tooltip').style.display = 'none'; }
+
+function drawMarkers(M) {
+  lastMarkers = M;
+  if (!mapReady) return;
+  gMarkers.selectAll('*').remove();
+  const pt = d => projection([d.lon, d.lat]);
+  const valid = d => d && d.lat != null && d.lon != null;
+
+  if (layerState.fires) gMarkers.selectAll('.mk-fire').data((M.fires || []).filter(valid)).join('circle')
+    .attr('cx', d => pt(d)[0]).attr('cy', d => pt(d)[1]).attr('r', 1.6)
+    .attr('fill', '#f07f3c').attr('opacity', .55);
+
+  if (layerState.flights) gMarkers.selectAll('.mk-fl').data((M.flights || []).filter(valid)).join('path')
+    .attr('d', 'M0,-4 L2.6,3 L0,1.4 L-2.6,3 Z')
+    .attr('transform', d => `translate(${pt(d)}) rotate(${d.heading || 0})`)
+    .attr('fill', '#3dd17a').attr('opacity', .85)
+    .on('mousemove', (ev, d) => showTip(ev, `<div class="tt-t">${esc(d.callsign || 'FLIGHT')}</div>ALT ${d.altitude != null ? Math.round(d.altitude) + 'm' : '–'}`))
+    .on('mouseleave', hideTip);
+
+  if (layerState.rivers) gMarkers.selectAll('.mk-rv').data((M.rivers || []).filter(valid)).join('rect')
+    .attr('x', d => pt(d)[0] - 3.5).attr('y', d => pt(d)[1] - 3.5).attr('width', 7).attr('height', 7)
+    .attr('transform', d => `rotate(45 ${pt(d)[0]} ${pt(d)[1]})`)
+    .attr('fill', d => ({ normal: '#3d9fd1', elevated: '#e8b339', high: '#f07f3c', severe: '#dc2440' }[d.level] || '#3d9fd1'))
+    .attr('opacity', .9)
+    .on('mousemove', (ev, d) => showTip(ev, `<div class="tt-t">${esc(d.river)} — ${esc(d.name)}</div>${d.current} m³/s · ${d.ratio}× mean · ${esc(d.level).toUpperCase()}`))
+    .on('mouseleave', hideTip);
+
+  if (layerState.aqi) gMarkers.selectAll('.mk-aq').data((M.aqi || []).filter(valid)).join('circle')
+    .attr('cx', d => pt(d)[0]).attr('cy', d => pt(d)[1])
+    .attr('r', d => Math.min(14, 4 + (d.aqi || 0) / 30))
+    .attr('fill', 'none').attr('stroke', '#b58cf0').attr('stroke-width', 1.4).attr('opacity', .8)
+    .on('mousemove', (ev, d) => showTip(ev, `<div class="tt-t">${esc(d.city)}</div>AQI ${d.aqi} · ${esc(d.category || '')}`))
+    .on('mouseleave', hideTip);
+
+  if (layerState.news) gMarkers.selectAll('.mk-nw').data((M.news || []).filter(valid)).join('path')
+    .attr('d', 'M-3.5,3 L0,-3.5 L3.5,3 Z')
+    .attr('transform', d => `translate(${pt(d)})`)
+    .attr('fill', d => d.urgent ? '#dc2440' : '#e8b339').attr('opacity', .9)
+    .on('mousemove', (ev, d) => showTip(ev, `<div class="tt-t">${esc(d.place)}</div>${esc(d.title)}`))
+    .on('mouseleave', hideTip);
+
+  if (layerState.unrest) gMarkers.selectAll('.mk-un').data((M.unrest || []).filter(valid)).join('path')
+    .attr('d', 'M0,-4 L1.2,-1.2 L4,0 L1.2,1.2 L0,4 L-1.2,1.2 L-4,0 L-1.2,-1.2 Z')
+    .attr('transform', d => `translate(${pt(d)})`)
+    .attr('fill', '#ff5c8a').attr('opacity', .85)
+    .on('mousemove', (ev, d) => showTip(ev, `<div class="tt-t">${esc(d.type)}</div>${esc(d.location)} · ${esc(d.date)}${d.fatalities ? ` · ${d.fatalities} fatalities` : ''}`))
+    .on('mouseleave', hideTip);
+
+  if (layerState.quakes) gMarkers.selectAll('.mk-qk').data((M.quakes || []).filter(valid)).join('circle')
+    .attr('cx', d => pt(d)[0]).attr('cy', d => pt(d)[1])
+    .attr('r', d => Math.max(3, (d.mag || 2) * 1.8))
+    .attr('fill', 'rgba(220,36,64,.16)').attr('stroke', '#dc2440').attr('stroke-width', 1.2)
+    .on('mousemove', (ev, d) => showTip(ev, `<div class="tt-t">M${d.mag}</div>${esc(d.place)}<br>${esc((d.time || '').replace('T', ' ').slice(0, 16))} UTC`))
+    .on('mouseleave', hideTip);
+}
+
+// ── Risk arc ────────────────────────────────────────────────────────────────
+function drawRiskArc(risk) {
+  const s = d3.select('#risk-arc'); s.selectAll('*').remove();
+  const score = risk?.score ?? 0;
+  const color = score >= 60 ? '#dc2440' : score >= 40 ? '#f07f3c' : score >= 20 ? '#e8b339' : '#3dd17a';
+  const arc = d3.arc().innerRadius(33).outerRadius(40).startAngle(-Math.PI * .75);
+  const g = s.append('g').attr('transform', 'translate(43,43)');
+  g.append('path').attr('d', arc({ endAngle: Math.PI * .75 })).attr('fill', '#1a1a26');
+  g.append('path').attr('d', arc({ endAngle: -Math.PI * .75 + (score / 100) * Math.PI * 1.5 })).attr('fill', color);
+  g.append('text').attr('text-anchor', 'middle').attr('dy', 2)
+    .attr('fill', color).attr('font-family', 'Rajdhani').attr('font-weight', 700).attr('font-size', 24)
+    .text(score);
+  g.append('text').attr('text-anchor', 'middle').attr('dy', 18)
+    .attr('fill', '#55555f').attr('font-size', 8).attr('letter-spacing', '1px')
+    .text('/ 100');
+}
+
+// ── Renderers ───────────────────────────────────────────────────────────────
+const fmtPct = p => p == null ? '' : `<span class="${p > 0 ? 'up' : p < 0 ? 'down' : 'flat'}">${p > 0 ? '+' : ''}${p}%</span>`;
+
+function render(V) {
+  // header
+  $('risk-score').textContent = V.risk?.score ?? '–';
+  const lvl = V.risk?.level || 'GUARDED';
+  const le = $('risk-level'); le.textContent = lvl; le.className = 'lvl lvl-' + lvl;
+  $('src-count').textContent = `${V.meta?.sourcesOk ?? '–'}/${V.meta?.sourcesQueried ?? '–'}`;
+  $('sweep-age').textContent = ago(V.meta?.sweepAt || V.meta?.generatedAt);
+  $('sweep-age').dataset.iso = V.meta?.sweepAt || V.meta?.generatedAt || '';
+
+  drawRiskArc(V.risk);
+  $('risk-drivers').innerHTML = (V.risk?.drivers || []).map(d =>
+    `<div class="driver"><span>${esc(d.label)}</span><span class="p">+${d.pts}</span></div>`
+  ).join('') || '<div class="empty">No active risk drivers</div>';
+
+  // signals
+  const sigs = V.signals || [];
+  $('sig-count').textContent = sigs.length;
+  $('signals').innerHTML = sigs.map(s =>
+    `<div class="sig ${s.source === 'CROSS' ? 'cross' : ''}"><span class="src">[${esc(s.source)}]</span> <span class="txt">${esc(s.text)}</span></div>`
+  ).join('') || '<div class="empty">All quiet across sources</div>';
+
+  // ideas
+  $('ideas').innerHTML = (V.ideas || []).map(i =>
+    `<div class="idea"><div class="it">${esc(i.title)}</div><div class="th">${esc(i.thesis)}</div>
+     ${i.watch ? `<div class="wa">WATCH: ${esc(i.watch)}</div>` : ''}
+     <div class="cf">CONFIDENCE ${esc(i.confidence || '').toUpperCase()} · ${esc((i.basis || []).join(', '))}</div></div>`
+  ).join('') || '<div class="empty">No active theses</div>';
+
+  // quakes
+  $('seis-meta').textContent = V.seismic?.total30d != null ? `${V.seismic.total30d}/30D · MAX M${V.seismic.maxMag ?? '–'}` : '';
+  $('quakes').innerHTML = (V.seismic?.recent || []).map(q => {
+    const mc = q.mag >= 5 ? 'm5' : q.mag >= 4 ? 'm4' : q.mag >= 3 ? 'm3' : 'm2';
+    return `<div class="quake-row"><span class="mag ${mc}">M${q.mag}</span><span class="qplace">${esc(q.near || q.place)}</span><span class="qtime">${ago(q.time)}</span></div>`;
+  }).join('') || '<div class="empty">No M2.5+ events in window</div>';
+
+  // rivers
+  $('river-meta').textContent = V.rivers?.monsoon ? 'MONSOON' : '';
+  $('rivers').innerHTML = (V.rivers?.gauges || []).map(g =>
+    `<div class="gauge-row"><div class="gauge-top"><span class="k">${esc(g.river)} · ${esc(g.name)}</span><span class="v">${g.ratio}×</span></div>
+     <div class="gauge-bar"><div class="gauge-fill lv-${esc(g.level)}" style="width:${Math.min(100, (g.ratio || 0) * 33)}%"></div></div></div>`
+  ).join('') || '<div class="empty">Gauge data unavailable</div>';
+
+  // aqi
+  $('aqi').innerHTML = (V.air?.cities || []).slice(0, 8).map(c => {
+    const col = c.aqi >= 200 ? '#dc2440' : c.aqi >= 150 ? '#f07f3c' : c.aqi >= 100 ? '#e8b339' : '#3dd17a';
+    return `<div class="aqi-cell"><div class="c">${esc(c.city)}</div><div class="a" style="color:${col}">${c.aqi}</div><div class="cat" style="color:${col}">${esc(c.category || '')}</div></div>`;
+  }).join('') || '<div class="empty">No AQI data</div>';
+
+  // economy tabs
+  const E = V.economy || {};
+  $('tab-nepse').innerHTML = E.nepse
+    ? `<div class="row"><span class="k">NEPSE INDEX</span><span class="v">${E.nepse.index} ${fmtPct(E.nepse.changePct)}</span></div>` +
+      (E.nepse.subIndices || []).map(s => `<div class="row"><span class="k">${esc(s.name)}</span><span class="v">${s.value} ${fmtPct(s.changePct)}</span></div>`).join('')
+    : '<div class="empty">NEPSE feed unavailable (community mirrors down — set NEPSE_API_URL)</div>';
+  $('tab-forex').innerHTML = E.forex
+    ? Object.entries(E.forex).map(([cur, r]) =>
+        `<div class="row"><span class="k">${esc(cur)}/NPR</span><span class="v">${r.sell ?? r.buy} ${fmtPct(r.changePct7d)}</span></div>`).join('') +
+      (E.forexAsOf ? `<div class="empty">NRB rates as of ${esc(E.forexAsOf)}</div>` : '')
+    : '<div class="empty">NRB forex unavailable</div>';
+  $('tab-global').innerHTML = (E.quotes || []).map(q =>
+    `<div class="row"><span class="k">${esc(q.name || q.symbol)}</span><span class="v">${q.price} ${fmtPct(q.changePct)}</span></div>`
+  ).join('') || '<div class="empty">No market data</div>';
+  $('tab-macro').innerHTML = (E.macro || []).map(m =>
+    `<div class="row"><span class="k">${esc(m.name)}</span><span class="v">${m.value}${m.unit ? ' ' + esc(m.unit) : ''} <span class="flat">(${m.year})</span></span></div>`
+  ).join('') || '<div class="empty">No macro data</div>';
+
+  // unrest
+  const U = V.unrest || {};
+  $('unrest-meta').textContent = U.status === 'unconfigured' ? 'NO ACLED KEY' : (U.total30d != null ? `${U.total30d} EVENTS · ${U.fatalities30d ?? 0} FATAL` : '');
+  $('unrest').innerHTML = U.status === 'unconfigured'
+    ? '<div class="empty">Set ACLED_EMAIL / ACLED_PASSWORD to enable conflict tracking</div>'
+    : (U.recent || []).map(e =>
+        `<div class="unrest-row"><span class="ut">${esc(e.type).toUpperCase()}</span> <span class="ul">${esc(e.location)} · ${esc(e.date)}${e.fatalities ? ` · <span class="down">${e.fatalities}†</span>` : ''}</span></div>`
+      ).join('') || '<div class="empty">No recorded events in window</div>';
+
+  // weather
+  $('wx-season').textContent = (V.weather?.season || '').toUpperCase();
+  const wxRows = [...(V.weather?.cities || []), ...(V.weather?.mountains || [])];
+  $('weather').innerHTML = wxRows.length
+    ? `<div class="wx-row wx-hdr"><span>STATION</span><span>TEMP</span><span>RAIN 72H</span><span>WIND</span></div>` +
+      wxRows.map(w =>
+        `<div class="wx-row"><span class="n">${esc(w.name)}</span><span>${w.temp ?? '–'}°</span>
+         <span class="${(w.rainNext3d ?? w.rainPast3d ?? 0) >= 80 ? 'down' : ''}">${w.rainNext3d ?? w.rainPast3d ?? 0}mm</span>
+         <span>${w.windMax ?? w.wind ?? '–'}</span></div>`).join('')
+    : '<div class="empty">No weather data</div>';
+
+  // integrity
+  $('integrity').innerHTML = (V.integrity || []).map(i =>
+    `<div class="int-row"><span class="n">${esc(i.name)}</span><span class="${i.status === 'ok' ? 'int-ok' : 'int-err'}">${i.status === 'ok' ? (i.ms != null ? i.ms + 'ms' : 'OK') : 'FAIL'}</span></div>`
+  ).join('') || '<div class="empty">No sweep yet</div>';
+
+  // ticker
+  if (V.ticker?.length) {
+    $('ticker').innerHTML = V.ticker.map(t =>
+      `<span class="tick-item ${t.urgent ? 'urgent' : ''}"><b>${esc(t.t)}</b> <span class="tick-src">· ${esc(t.s)}</span></span>`
+    ).join('');
+  }
+
+  drawMarkers(V.markers || {});
+}
+
+// tabs
+document.querySelector('.tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab'); if (!t) return;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.tab-pane').forEach(x => x.classList.toggle('on', x.id === 'tab-' + t.dataset.tab));
+});
+
+// keep sweep-age live
+setInterval(() => {
+  const el = $('sweep-age');
+  if (el.dataset.iso) el.textContent = ago(el.dataset.iso);
+}, 15000);
+
+// ── Data: SSE with polling fallback ─────────────────────────────────────────
+let es, pollTimer;
+function connectSSE() {
+  try { es = new EventSource('/events'); } catch { return startPolling(); }
+  es.onopen = () => { $('live-dot').classList.add('on'); clearInterval(pollTimer); };
+  es.onmessage = ev => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'update' && msg.data) render(msg.data);
+    } catch {}
+  };
+  es.onerror = () => {
+    $('live-dot').classList.remove('on');
+    es.close();
+    startPolling();
+    setTimeout(connectSSE, 15000);
+  };
+}
+function startPolling() {
+  clearInterval(pollTimer);
+  const poll = () => fetch('/api/data').then(r => r.ok ? r.json() : null).then(d => d && render(d)).catch(() => {});
+  poll();
+  pollTimer = setInterval(poll, 60000);
+}
+
+initLayerToggles();
+initMap().then(() => {
+  fetch('/api/data').then(r => r.ok ? r.json() : null).then(d => d && render(d)).catch(() => {});
+  connectSSE();
+});
+window.addEventListener('resize', () => {
+  // simple refit on resize
+  const wrap = document.querySelector('.map-wrap');
+  if (svg && projection && wrap) {
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    svg.attr('viewBox', `0 0 ${W} ${H}`);
+  }
+});
+</script>
+</body>
+</html>

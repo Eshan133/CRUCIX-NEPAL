@@ -1,0 +1,21 @@
+{
+  "name": "crucix-nepal",
+  "version": "1.0.0",
+  "description": "Crucix Nepal — Himal Terminal. Open-source OSINT intelligence dashboard for Nepal: seismic, flood, fire, air quality, markets, unrest, and news fusion. Derivative of Crucix (github.com/calesthio/Crucix).",
+  "type": "module",
+  "main": "server.mjs",
+  "license": "AGPL-3.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --trace-warnings server.mjs",
+    "sweep": "node apis/briefing.mjs",
+    "inject": "node dashboard/inject.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
+  },
+  "keywords": ["osint", "nepal", "dashboard", "earthquake", "monsoon", "nepse", "intelligence", "terminal"]
+}
