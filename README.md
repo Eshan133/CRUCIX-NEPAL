@@ -1,4 +1,8 @@
-# CRUCIX NEPAL — हिमाल टर्मिनल (Himal Terminal)
+# CRUCIX NEPAL
+
+![node](https://img.shields.io/badge/node-22%2B-4c9a2a) ![license](https://img.shields.io/badge/license-AGPLv3-2b6cb0) ![dependencies](https://img.shields.io/badge/dependencies-1%20(express)-d2691e) ![OSINT sources](https://img.shields.io/badge/OSINT%20sources-16-1a1a1a?labelColor=1a1a1a&color=17becf) ![docker](https://img.shields.io/badge/docker-ready-2b6cb0)
+
+![Dashboard](assets/Dashboard.png)
 
 An open-source OSINT intelligence terminal for **Nepal**: one screen fusing seismic activity, monsoon flood gauges, wildfire detections, air quality, NEPSE & forex, global macro, protest/unrest tracking, health alerts, humanitarian reports, airspace, and the national news wire — with a composite risk index, cross-source correlation signals, and optional LLM-generated watch ideas.
 
@@ -15,6 +19,8 @@ A country-focused derivative of [Crucix](https://github.com/calesthio/Crucix) by
 │ WIRE ▸ Kathmandu Post · OnlineKhabar · GDELT · Nepali Times  │
 └──────────────────────────────────────────────────────────────┘
 ```
+
+
 
 ## Quick start
 
